@@ -1,0 +1,19 @@
+<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>دستیار فروشگاه ترب</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 68% 32%,#32121c,transparent 55%),#0c0a0c;color:#f8f2f4;font:16px/1.85 Tahoma,sans-serif}nav,main{max-width:900px;margin:auto;padding:20px}nav{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #402832}nav b{font-size:24px;color:#ff526f}a{color:#fbdde4}nav a{font-size:14px}main{padding-top:7vh}h1{font-size:clamp(34px,6vw,65px);margin:0}p,small{color:#cdbdc4}.panel{padding:clamp(15px,4vw,36px);border:1px solid #4b313b;border-radius:22px;background:#191418}input,button{font:inherit;color:inherit}input{flex:1;min-width:0;background:#100e10;border:1px solid #59414c;border-radius:13px;padding:12px}button{cursor:pointer;background:#362630;border:1px solid #63414f;border-radius:13px;padding:7px 14px}form{display:flex;gap:8px;margin-top:18px}form button{background:#c91e44}#topics,.choices{display:flex;flex-wrap:wrap;gap:8px}.message{border-right:3px solid #e93960;padding:8px 14px;margin:17px 0;background:#211a20;white-space:pre-line}.message small{display:block}button:disabled{opacity:.55}
+</style><nav><b>ترب</b><a href="/market">نبض بازار · اشتراکی ←</a></nav><main><h1>دستیار فروشگاه</h1><p>سوالت رو درباره محصولات و درخواست‌های فروشگاه بپرس.</p><div class="panel"><div id="topics"></div><div id="history" role="log" aria-live="polite"></div><form><input id="q" maxlength="1000" required aria-label="سوال فروشگاه" placeholder="مثلا تصویر محصولم رد شده"><button>ارسال</button></form></div></main>
+<script>
+const form=document.querySelector('form'), input=document.querySelector('#q'), log=document.querySelector('#history');
+function options(labels,box){for(const label of labels){const b=document.createElement('button');b.textContent=label;b.onclick=()=>{if(!form.querySelector('button').disabled){input.value=label;form.requestSubmit()}};box.append(b)}}
+function message(text){const node=document.createElement('div');node.className='message';node.textContent=text;log.append(node);return node}
+fetch('/api/topics').then(r=>r.json()).then(items=>options(items,document.querySelector('#topics'))).catch(()=>message('موضوعات بارگذاری نشدند.'));
+form.onsubmit=async event=>{
+ event.preventDefault();const question=input.value.trim(),send=form.querySelector('button');if(!question||send.disabled)return;
+ send.disabled=true;message(question);input.value='';const node=message('در حال بررسی…');
+ try{const response=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question})});const data=await response.json();node.textContent=data.answer;
+ if(data.source){const source=document.createElement('small');source.textContent='منبع: '+data.source;node.append(source)}
+ if(data.notice)node.append(document.createTextNode('\n'+data.notice));
+ if(data.choices){const box=document.createElement('div');box.className='choices';options(data.choices,box);node.append(box)}
+ }catch{node.textContent='ارتباط با دستیار برقرار نشد. دوباره تلاش کن.'}finally{send.disabled=false;input.focus()}
+};
+</script></html>
