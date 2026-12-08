@@ -1,16 +1,30 @@
 <!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>دستیار فروشگاه ترب</title>
 <style>
 *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 68% 32%,#32121c,transparent 55%),#0c0a0c;color:#f8f2f4;font:16px/1.85 Tahoma,sans-serif}nav,main{max-width:900px;margin:auto;padding:20px}nav{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #402832}nav b{font-size:24px;color:#ff526f}a{color:#fbdde4}nav a{font-size:14px}main{padding-top:7vh}h1{font-size:clamp(34px,6vw,65px);margin:0}p,small{color:#cdbdc4}.panel{padding:clamp(15px,4vw,36px);border:1px solid #4b313b;border-radius:22px;background:#191418}input,button{font:inherit;color:inherit}input{flex:1;min-width:0;background:#100e10;border:1px solid #59414c;border-radius:13px;padding:12px}button{cursor:pointer;background:#362630;border:1px solid #63414f;border-radius:13px;padding:7px 14px}form{display:flex;gap:8px;margin-top:18px}form button{background:#c91e44}#topics,.choices{display:flex;flex-wrap:wrap;gap:8px}.message{border-right:3px solid #e93960;padding:8px 14px;margin:17px 0;background:#211a20;white-space:pre-line}.message small{display:block}button:disabled{opacity:.55}
-</style><nav><b>ترب</b><a href="/market">نبض بازار · اشتراکی ←</a></nav><main><h1>دستیار فروشگاه</h1><p>سوالت رو درباره محصولات و درخواست‌های فروشگاه بپرس.</p><div class="panel"><div id="topics"></div><div id="history" role="log" aria-live="polite"></div><form><input id="q" maxlength="1000" required aria-label="سوال فروشگاه" placeholder="مثلا تصویر محصولم رد شده"><button>ارسال</button></form></div></main>
+body{background:#100e10;color:#fff4f5}main{max-width:970px;padding-top:42px}nav{max-width:970px}nav a{border:1px solid #57303c;border-radius:20px;padding:4px 16px;text-decoration:none}.hero{padding:42px clamp(18px,5vw,58px);border:1px solid #55313b;border-radius:24px;background:radial-gradient(ellipse at 12% 110%,#8d1938,transparent 58%),linear-gradient(115deg,#370e1b,#21171c 70%)}h1{font-size:clamp(34px,6vw,57px);line-height:1.55}.hero p{margin:4px 0}.panel{margin-top:16px;background:#1a171b}.switch{display:flex;gap:6px;border-bottom:1px solid #41323a;padding-bottom:14px}.switch button{background:transparent;border:0;border-radius:9px;color:#cebdc4}.switch button[aria-pressed=true]{background:#4b2030;color:#ffced8}#topics{margin-top:14px;max-height:160px;overflow:auto}#topics button{font-size:14px;border:1px solid #453941;background:#221e23;font-weight:400}.message{border-radius:8px;overflow-wrap:anywhere}input:focus{outline:2px solid #fd678a}button:hover{filter:brightness(1.2)}@media(max-width:500px){main{padding:14px}form{flex-wrap:wrap}form input{flex-basis:100%}}
+</style><link rel="stylesheet" href="/font.css"><nav><b>ترب</b><a href="/market">نبض بازار ↗</a></nav><main><header class="hero"><h1>دستیار فروشگاه</h1><p>لینک یک کالا رو بررسی کن یا درباره محصولات فروشگاهت بپرس.</p></header><section class="panel"><div class="switch"><button id="review" aria-pressed="true">بررسی لینک محصول</button><button id="ask" aria-pressed="false">پرسش از دستیار</button></div><div id="history" role="log" aria-live="polite"></div><form><input id="q" dir="auto" required maxlength="4000" aria-label="لینک محصول" placeholder="لینک محصول در ترب یا سایت فروشگاه"><button>بررسی لینک</button></form><div id="topics" style="display:none"></div></section></main>
 <script>
 const form=document.querySelector('form'), input=document.querySelector('#q'), log=document.querySelector('#history');
+let inspect=true;
+function mode(value){
+ inspect=value;input.value='';input.maxLength=value?4000:1000;
+ input.placeholder=value?'لینک محصول در ترب یا سایت فروشگاه':'مثلا چطور درخواست جداسازی ثبت کنم؟';
+ input.setAttribute('aria-label',value?'لینک محصول':'سوال فروشگاه');
+ form.querySelector('button').textContent=value?'بررسی لینک':'ارسال';
+ document.querySelector('#topics').style.display=value?'none':'flex';
+ document.querySelector('#review').setAttribute('aria-pressed',String(value));
+ document.querySelector('#ask').setAttribute('aria-pressed',String(!value));input.focus();
+}
+document.querySelector('#review').onclick=()=>mode(true);
+document.querySelector('#ask').onclick=()=>mode(false);
 function options(labels,box){for(const label of labels){const b=document.createElement('button');b.textContent=label;b.onclick=()=>{if(!form.querySelector('button').disabled){input.value=label;form.requestSubmit()}};box.append(b)}}
 function message(text){const node=document.createElement('div');node.className='message';node.textContent=text;log.append(node);return node}
 fetch('/api/topics').then(r=>r.json()).then(items=>options(items,document.querySelector('#topics'))).catch(()=>message('موضوعات بارگذاری نشدند.'));
 form.onsubmit=async event=>{
  event.preventDefault();const question=input.value.trim(),send=form.querySelector('button');if(!question||send.disabled)return;
  send.disabled=true;message(question);input.value='';const node=message('در حال بررسی…');
- try{const response=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question})});const data=await response.json();node.textContent=data.answer;
+ try{const check=inspect||/^https:\/\//i.test(question);const response=await fetch(check?'/api/inspect':'/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(check?{url:question}:{question})});const data=await response.json();node.textContent=data.answer;
+ if(data.fields){for(const [label,value] of Object.entries(data.fields)){const line=document.createElement("div");line.textContent=label+" · "+value;node.append(line)}}
  if(data.source){const source=document.createElement('small');source.textContent='منبع: '+data.source;node.append(source)}
  if(data.notice)node.append(document.createTextNode('\n'+data.notice));
  if(data.choices){const box=document.createElement('div');box.className='choices';options(data.choices,box);node.append(box)}

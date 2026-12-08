@@ -1,4 +1,6 @@
 """Local seller assistant. Python 3, standard library only."""
+from inspect_product import inspect_url
+import subprocess
 import argparse
 import json
 import re
@@ -50,6 +52,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = self.path.partition("?")[0]
+        if path == "/font.css":
+            return self.send(200, (ROOT / "font.css").read_bytes(), "text/css")
         if path == "/api/topics":
             return self.json(200, [g["topic"] for g in self.server.guides])
         if path == "/market" and not self.server.pro:
@@ -60,13 +64,24 @@ class Handler(BaseHTTPRequestHandler):
         self.send_error(404)
 
     def do_POST(self):
-        if self.path != "/api/ask":
+        if self.path not in ("/api/ask", "/api/inspect"):
             return self.send_error(404)
         try:
             size = int(self.headers.get("Content-Length", 0))
             if not 0 < size <= 16000:
                 raise ValueError()
-            question = json.loads(self.rfile.read(size))["question"]
+            data = json.loads(self.rfile.read(size))
+            if self.path == "/api/inspect":
+                url = data["url"]
+                if not isinstance(url, str) or len(url) > 4000:
+                    raise ValueError()
+                try:
+                    return self.json(200, inspect_url(url.strip()))
+                except ValueError as exc:
+                    return self.json(400, {"answer":str(exc)})
+                except (OSError, subprocess.TimeoutExpired):
+                    return self.json(502, {"answer":"اتصال به سایت برقرار نشد."})
+            question = data["question"]
             if not isinstance(question, str) or not 0 < len(question.strip()) <= 1000:
                 raise ValueError()
         except (ValueError, KeyError, TypeError):
